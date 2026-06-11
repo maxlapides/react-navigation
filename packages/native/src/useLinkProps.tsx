@@ -1,9 +1,17 @@
 import {
   CommonActions,
+  type FocusedRouteState,
   getPathFromState,
   type NavigationAction,
+  type NavigationContainerRef,
   NavigationContainerRefContext,
+  NavigationContext,
+  NavigationFocusedRouteStateContext,
+  type NavigationHelpers,
   NavigationHelpersContext,
+  type NavigationProp,
+  type NavigatorScreenParams,
+  type ParamListBase,
   type RootParamList,
 } from '@react-navigation/core';
 import * as React from 'react';
@@ -35,17 +43,34 @@ type LinkScreenTargetProps<
     : { screen: RouteName; params: ParamList[RouteName] }
   : never);
 
+type LinkPropsWithIn<ParamList extends {}> = string extends keyof ParamList
+  ? LinkScreenTargetProps<ParamList> & { in: string }
+  :
+      | (LinkScreenTargetProps<ParamList> & {
+          in: RouteNames<ParamList>;
+        })
+      | {
+          [RouteName in keyof ParamList]: Exclude<
+            ParamList[RouteName],
+            undefined
+          > extends NavigatorScreenParams<infer NestedParamList>
+            ? LinkPropsWithIn<NestedParamList>
+            : never;
+        }[keyof ParamList];
+
 export type LinkProps<
   ParamList extends {} = RootParamList,
   RouteName extends RouteNames<ParamList> = RouteNames<ParamList>,
 > =
-  | LinkScreenTargetProps<ParamList, RouteName>
+  | (LinkScreenTargetProps<ParamList, RouteName> & { in?: undefined })
   | {
       href?: string | undefined;
       action: NavigationAction;
+      in?: undefined;
       screen?: undefined;
       params?: undefined;
-    };
+    }
+  | LinkPropsWithIn<ParamList>;
 
 const NESTED_KEYS = ['payload', 'params', 'state', 'routes'] as const;
 const NESTED_PARAMS_KEYS = ['params', 'state'] as const;
@@ -157,9 +182,45 @@ const getRouteFromAction = (
   };
 };
 
+const getStateForParent = (
+  parent: string | undefined,
+  targetState: FocusedRouteState,
+  focusedRouteState: FocusedRouteState | undefined
+): FocusedRouteState | undefined => {
+  if (parent === undefined) {
+    return targetState;
+  }
+
+  if (focusedRouteState === undefined) {
+    return undefined;
+  }
+
+  const route = focusedRouteState.routes[0];
+
+  const childState = getStateForParent(parent, targetState, route.state);
+
+  if (childState !== undefined) {
+    return {
+      routes: [
+        {
+          ...route,
+          state: childState,
+        },
+      ],
+    };
+  }
+
+  if (route.name === parent) {
+    return targetState;
+  }
+
+  return undefined;
+};
+
 /**
  * Hook to get props for an anchor tag so it can work with in page navigation.
  *
+ * @param props.in Name of the current or parent screen whose navigator contains the target screen.
  * @param props.screen Name of the screen to navigate to (e.g. `'Feeds'`).
  * @param props.params Params to pass to the screen to navigate to (e.g. `{ sort: 'hot' }`).
  * @param props.href Optional absolute path to use for the href (e.g. `/feeds/hot`).
@@ -169,15 +230,47 @@ export function useLinkProps<
   const ParamList extends {} = RootParamList,
   const RouteName extends RouteNames<ParamList> = RouteNames<ParamList>,
 >({
+  in: parent,
   screen,
   params,
   action,
   ...rest
 }: LinkProps<NoInfer<ParamList>, RouteName>) {
   const root = React.use(NavigationContainerRefContext);
-  const navigation = React.use(NavigationHelpersContext) ?? root;
+
+  let navigation:
+    | NavigationHelpers<ParamListBase>
+    | NavigationProp<ParamListBase>
+    | NavigationContainerRef<ParamListBase>
+    | undefined = React.use(NavigationContext);
+
+  if (parent != null) {
+    navigation = navigation?.getParent(parent);
+  } else if (action != null) {
+    const helpers = React.use(NavigationHelpersContext);
+
+    // Handle custom actions in the immediate parent
+    navigation = helpers ?? navigation ?? root;
+  } else {
+    // The ref dispatches in currently focused screen
+    // So prefer the top-most navigator if available
+    let parent = navigation?.getParent();
+
+    while (parent !== undefined) {
+      navigation = parent;
+      parent = navigation.getParent();
+    }
+
+    navigation = navigation ?? root;
+  }
 
   if (navigation == null) {
+    if (parent != null) {
+      throw new Error(
+        `Couldn't find a navigation object for '${parent}' in current or any parent screens. Is your component inside the correct screen?`
+      );
+    }
+
     throw new Error(
       "Couldn't find a navigation object. Is your component inside NavigationContainer?"
     );
@@ -241,20 +334,31 @@ export function useLinkProps<
         }
 
         cloned = clone(CommonActions.navigate(target.screen, target.params));
+
+        if (parent != null) {
+          cloned = {
+            ...cloned,
+            target: navigation.getState()?.key,
+          };
+        }
       }
 
       navigation.dispatch(cloned);
     }
   );
 
+  const state =
+    Platform.OS === 'web'
+      ? React.use(NavigationFocusedRouteStateContext)
+      : undefined;
+
   const href = React.useMemo(() => {
     if (Platform.OS !== 'web' || rest.href != null || target == null) {
       return rest.href;
     }
 
-    const getPath = options?.getPathFromState ?? getPathFromState;
-
-    return getPath(
+    const stateForParent = getStateForParent(
+      parent,
       {
         routes: [
           {
@@ -263,9 +367,24 @@ export function useLinkProps<
           },
         ],
       },
-      options?.config
+      state
     );
-  }, [rest.href, target, options?.getPathFromState, options?.config]);
+
+    if (stateForParent) {
+      const getPath = options?.getPathFromState ?? getPathFromState;
+
+      return getPath(stateForParent, options?.config);
+    }
+
+    return undefined;
+  }, [
+    rest.href,
+    target,
+    parent,
+    state,
+    options?.getPathFromState,
+    options?.config,
+  ]);
 
   return {
     href,
