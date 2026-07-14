@@ -13,16 +13,12 @@ type PressEvent =
   | React.MouseEvent<HTMLAnchorElement, MouseEvent>
   | GestureResponderEvent;
 
-type Props<
-  ParamList extends {} = RootParamList,
-  RouteName extends keyof ParamList = keyof ParamList,
-> = LinkProps<ParamList, RouteName> &
-  Omit<TextProps, 'disabled'> & {
-    target?: string;
-    onPress?: (e: PressEvent) => void;
-    disabled?: boolean | undefined;
-    children: React.ReactNode;
-  };
+type LinkBaseProps = Omit<TextProps, 'disabled'> & {
+  target?: string;
+  onPress?: (e: PressEvent) => void;
+  disabled?: boolean | undefined;
+  children: React.ReactNode;
+};
 
 /**
  * Component to render link to another screen using a path.
@@ -36,7 +32,10 @@ type Props<
  */
 export function Link<
   const ParamList extends {} = RootParamList,
-  const RouteName extends keyof ParamList = keyof ParamList,
+  const RouteName extends Extract<keyof ParamList, string> = Extract<
+    keyof ParamList,
+    string
+  >,
 >({
   screen,
   params,
@@ -45,12 +44,19 @@ export function Link<
   style,
   target,
   ...rest
-}: Props<ParamList, RouteName>) {
+}: LinkProps<NoInfer<ParamList>, RouteName> & LinkBaseProps) {
   const { colors, fonts } = useTheme();
-  // @ts-expect-error: This is already type-checked by the prop types
-  const props = useLinkProps<ParamList>({ screen, params, action, href });
+
+  // @ts-expect-error: destructuring loses the relationship between target props
+  const props = useLinkProps({ screen, params, action, href });
 
   const onPress = (e: PressEvent) => {
+    if (rest.disabled) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+
     if ('onPress' in rest) {
       rest.onPress?.(e);
     }
@@ -65,7 +71,17 @@ export function Link<
     ...props,
     ...rest,
     ...Platform.select({
-      web: { onClick: onPress, hrefAttrs: { target } },
+      web: {
+        'aria-disabled': rest.disabled,
+        onAuxClick: rest.disabled
+          ? (e: React.MouseEvent<HTMLAnchorElement, MouseEvent>) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          : undefined,
+        onClick: onPress,
+        hrefAttrs: { target },
+      },
       default: { onPress },
     }),
     style: [{ color: colors.primary }, fonts.regular, style],
