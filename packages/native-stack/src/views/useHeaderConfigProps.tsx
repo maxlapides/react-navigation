@@ -92,12 +92,12 @@ const processBarButtonItems = (
           | HeaderBarButtonItemWithMenu;
 
         if (processedItemCommon.type === 'menu' && item.type === 'menu') {
-          const { multiselectable, layout } = item.menu;
+          const { title, multiselectable, layout } = item.menu;
 
           processedItem = {
             ...processedItemCommon,
             menu: {
-              ...processedItemCommon.menu,
+              title,
               singleSelection:
                 typeof multiselectable === 'boolean'
                   ? !multiselectable
@@ -165,28 +165,41 @@ const getMenuItem = (
   item: NativeStackHeaderItemMenuAction | NativeStackHeaderItemMenuSubmenu
 ): HeaderBarButtonItemMenuAction | HeaderBarButtonItemSubmenu => {
   if (item.type === 'submenu') {
-    const { label, icon, inline, layout, items, multiselectable, ...rest } =
-      item;
-
     return {
-      ...rest,
-      icon: transformIcon(icon),
-      title: label,
-      displayAsPalette: layout === 'palette',
-      displayInline: inline,
+      type: item.type,
+      icon: transformIcon(item.icon),
+      title: item.label,
+      displayAsPalette: item.layout === 'palette',
+      displayInline: item.inline,
+      destructive: item.destructive,
       singleSelection:
-        typeof multiselectable === 'boolean' ? !multiselectable : undefined,
-      items: items.map(getMenuItem),
+        typeof item.multiselectable === 'boolean'
+          ? !item.multiselectable
+          : undefined,
+      items: item.items.map(getMenuItem),
     };
   }
 
-  const { label, icon, description, ...rest } = item;
+  const onPress = item.onPress;
+
+  if (onPress == null) {
+    throw new Error(
+      "Menu actions without 'onPress' are only supported by the experimental native stack."
+    );
+  }
 
   return {
-    ...rest,
-    icon: transformIcon(icon),
-    title: label,
-    subtitle: description,
+    type: item.type,
+    icon: transformIcon(item.icon),
+    title: item.label,
+    subtitle: item.description,
+    onPress,
+    state: item.state,
+    disabled: item.disabled,
+    destructive: item.destructive,
+    hidden: item.hidden,
+    keepsMenuPresented: item.keepsMenuPresented,
+    discoverabilityLabel: item.discoverabilityLabel,
   };
 };
 

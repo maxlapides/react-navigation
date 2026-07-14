@@ -160,7 +160,11 @@ export function NativeStackView({ state, descriptors }: Props) {
                               {...rest}
                               label={headerBackTitle ?? label}
                               tintColor={tintColor}
-                              icon={headerBackIcon}
+                              icon={
+                                headerBackIcon?.type === 'drawableResource'
+                                  ? undefined
+                                  : headerBackIcon
+                              }
                               onPress={navigation.goBack}
                             />
                           )

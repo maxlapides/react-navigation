@@ -133,6 +133,97 @@ export type NativeStackHeaderBackProps = NativeStackHeaderItemProps & {
   href?: string | undefined;
 };
 
+/** Icon supported by native Android header controls. */
+export type NativeStackHeaderIconAndroid =
+  | Extract<Icon, { type: 'image' | 'materialSymbol' }>
+  | {
+      type: 'drawableResource';
+      name: string;
+    };
+
+/** Icon supported by the native stack back button. */
+export type NativeStackHeaderBackIcon =
+  | Icon
+  | Extract<NativeStackHeaderIconAndroid, { type: 'drawableResource' }>;
+
+type NativeStackHeaderToolbarMenuItemBase = {
+  identifier: string;
+  label?: string | undefined;
+  condensedLabel?: string | undefined;
+  tooltip?: string | undefined;
+  hidden?: boolean | undefined;
+  disabled?: boolean | undefined;
+  showAsAction?:
+    | 'always'
+    | 'alwaysWithText'
+    | 'ifRoom'
+    | 'ifRoomWithText'
+    | 'never'
+    | undefined;
+  icon?: NativeStackHeaderIconAndroid | undefined;
+  iconTintColor?: ColorValue | undefined;
+  iconTintColorPressed?: ColorValue | undefined;
+  iconTintColorFocused?: ColorValue | undefined;
+  iconTintColorDisabled?: ColorValue | undefined;
+};
+
+/** An item in the native Android toolbar menu. */
+export type NativeStackHeaderToolbarMenuItem =
+  NativeStackHeaderToolbarMenuItemBase & {
+    type: 'item';
+    groupIdentifier?: string | undefined;
+    role?: 'action' | 'toggle' | 'automatic' | undefined;
+    initialState?: boolean | undefined;
+    onPress?: (() => void) | undefined;
+  };
+
+/** Selection behavior for a group of native Android toolbar menu items. */
+export type NativeStackHeaderToolbarMenuGroup = {
+  identifier: string;
+  singleSelection?: boolean | undefined;
+  onSelectionChange?: ((selectedItemIds: string[]) => void) | undefined;
+};
+
+type NativeStackHeaderToolbarMenuBase = {
+  groups?: NativeStackHeaderToolbarMenuGroup[] | undefined;
+  items?: NativeStackHeaderToolbarMenuElement[] | undefined;
+};
+
+/** A submenu in the native Android toolbar menu. */
+export type NativeStackHeaderToolbarSubmenu =
+  NativeStackHeaderToolbarMenuItemBase &
+    NativeStackHeaderToolbarMenuBase & {
+      type: 'menu';
+      menuLabel?: string | undefined;
+    };
+
+/** An element in the native Android toolbar menu. */
+export type NativeStackHeaderToolbarMenuElement =
+  | NativeStackHeaderToolbarMenuItem
+  | NativeStackHeaderToolbarSubmenu;
+
+/** Options that can be updated imperatively for a toolbar menu element. */
+export type NativeStackHeaderToolbarMenuElementOptions = Partial<
+  Omit<NativeStackHeaderToolbarMenuItemBase, 'identifier'>
+> & {
+  checked?: boolean | undefined;
+  menuLabel?: string | undefined;
+};
+
+/** Methods for updating the native Android toolbar menu. */
+export type NativeStackHeaderToolbarMenuRef = {
+  /** Update an existing menu element without rebuilding the full menu. */
+  setOptions: (
+    identifier: string,
+    options: NativeStackHeaderToolbarMenuElementOptions
+  ) => void;
+};
+
+/** Configuration for the native Android toolbar menu. */
+export type NativeStackHeaderToolbarMenu = NativeStackHeaderToolbarMenuBase & {
+  ref?: React.Ref<NativeStackHeaderToolbarMenuRef> | undefined;
+};
+
 /**
  * @deprecated Use `NativeStackHeaderBackProps` instead.
  */
@@ -193,6 +284,7 @@ export type NativeStackNavigationOptions = {
    * - image: custom image source
    * - sfSymbol: SF Symbol icon (iOS only - when using custom header)
    * - materialSymbol: material symbol icon (Android only)
+   * - drawableResource: Android drawable resource name (Android only)
    *
    * Defaults to back icon image for the platform
    * - A chevron on iOS
@@ -206,7 +298,23 @@ export type NativeStackNavigationOptions = {
    * }
    * ```
    */
-  headerBackIcon?: Icon | undefined;
+  headerBackIcon?: NativeStackHeaderBackIcon | undefined;
+  /**
+   * Tint color for the back button while it is pressed.
+   *
+   * Only supported on Android.
+   *
+   * @platform android
+   */
+  headerBackButtonTintColorPressed?: ColorValue | undefined;
+  /**
+   * Tint color for the back button while it is focused.
+   *
+   * Only supported on Android.
+   *
+   * @platform android
+   */
+  headerBackButtonTintColorFocused?: ColorValue | undefined;
   /**
    * Style of the header when a large title is shown.
    * The large title is shown if `headerLargeTitleEnabled` is `true` and
@@ -236,6 +344,20 @@ export type NativeStackNavigationOptions = {
    * @platform ios
    */
   headerLargeTitleEnabled?: boolean | undefined;
+  /**
+   * Subtitle displayed below the large title.
+   *
+   * Only supported on iOS 26 and later.
+   *
+   * @platform ios
+   */
+  headerLargeSubtitle?:
+    | string
+    | ((props: {
+        children: string;
+        tintColor?: ColorValue | undefined;
+      }) => React.ReactNode)
+    | undefined;
   /**
    * Whether drop shadow of header is visible when a large title is shown.
    *
@@ -308,6 +430,14 @@ export type NativeStackNavigationOptions = {
    * You can use this with `headerTransparent` to render content underneath a translucent header.
    */
   headerBackground?: (() => React.ReactNode) | undefined;
+  /**
+   * Controls how a custom header background behaves as the app bar collapses.
+   *
+   * Only supported on Android.
+   *
+   * @platform android
+   */
+  headerBackgroundCollapseMode?: 'off' | 'parallax' | undefined;
   /**
    * Function which returns a React Element to display on the left side of the header.
    * This replaces the back button. See `headerBackVisible` to show the back button along side left element.
@@ -385,6 +515,74 @@ export type NativeStackNavigationOptions = {
         tintColor?: ColorValue | undefined;
       }) => React.ReactNode)
     | undefined;
+  /**
+   * String or a function that returns a React Element displayed as the header subtitle.
+   *
+   * Only supported on iOS 26 and later.
+   *
+   * @platform ios
+   */
+  headerSubtitle?:
+    | string
+    | ((props: {
+        children: string;
+        tintColor?: ColorValue | undefined;
+      }) => React.ReactNode)
+    | undefined;
+  /**
+   * Type of Material app bar to use.
+   *
+   * Only supported on Android.
+   *
+   * @platform android
+   */
+  headerType?: 'small' | 'medium' | 'large' | undefined;
+  /**
+   * Whether the app bar reacts to nested scrolling.
+   *
+   * @platform android
+   */
+  headerScrollFlagScroll?: boolean | undefined;
+  /**
+   * Whether the app bar re-enters immediately when scrolling toward the top.
+   *
+   * @platform android
+   */
+  headerScrollFlagEnterAlways?: boolean | undefined;
+  /**
+   * Whether immediate re-entry stops at the collapsed app bar height.
+   *
+   * @platform android
+   */
+  headerScrollFlagEnterAlwaysCollapsed?: boolean | undefined;
+  /**
+   * Whether the app bar remains pinned at its collapsed height.
+   *
+   * @platform android
+   */
+  headerScrollFlagExitUntilCollapsed?: boolean | undefined;
+  /**
+   * Whether the app bar snaps to an expanded or collapsed position.
+   *
+   * @platform android
+   */
+  headerScrollFlagSnap?: boolean | undefined;
+  /**
+   * Native Android toolbar menu configuration.
+   *
+   * This is an unstable API and might change in the future.
+   *
+   * @platform android
+   */
+  unstable_headerToolbarMenu?: NativeStackHeaderToolbarMenu | undefined;
+  /**
+   * Whether native Android toolbar menu groups display dividers.
+   *
+   * This is an unstable API and might change in the future.
+   *
+   * @platform android
+   */
+  unstable_headerToolbarMenuGroupDividerEnabled?: boolean | undefined;
   /**
    * How to align the the header title.
    * Defaults to `left` on platforms other than iOS.
@@ -952,6 +1150,10 @@ export type NativeStackHeaderItemButton = SharedHeaderItem & {
 export type NativeStackHeaderItemMenuAction = {
   type: 'action';
   /**
+   * Unique identifier for the menu item.
+   */
+  identifier?: string | undefined;
+  /**
    * Label for the menu item.
    */
   label: string;
@@ -966,7 +1168,15 @@ export type NativeStackHeaderItemMenuAction = {
   /**
    * Function to call when the menu item is pressed.
    */
-  onPress: () => void;
+  onPress?: (() => void) | undefined;
+  /**
+   * How the menu item behaves when selected.
+   */
+  role?: 'action' | 'toggle' | 'automatic' | undefined;
+  /**
+   * Initial selected state for toggle items.
+   */
+  initialState?: boolean | undefined;
   /**
    * The state of an action- or command-based menu item.
    *
@@ -1014,6 +1224,10 @@ export type NativeStackHeaderItemMenuAction = {
 export type NativeStackHeaderItemMenuSubmenu = {
   type: 'submenu';
   /**
+   * Unique identifier for the submenu.
+   */
+  identifier?: string | undefined;
+  /**
    * Label for the submenu item.
    */
   label: string;
@@ -1056,6 +1270,10 @@ export type NativeStackHeaderItemMenuSubmenu = {
    */
   multiselectable?: boolean | undefined;
   /**
+   * Function called when the selected items change.
+   */
+  onSelectionChange?: ((selectedItemIds: string[]) => void) | undefined;
+  /**
    * Array of menu items (actions or submenus).
    */
   items: NativeStackHeaderItemMenu['menu']['items'];
@@ -1078,6 +1296,10 @@ export type NativeStackHeaderItemMenu = SharedHeaderItem & {
    */
   menu: {
     /**
+     * Unique identifier for the menu.
+     */
+    identifier?: string | undefined;
+    /**
      * Optional title to show on top of the menu.
      */
     title?: string | undefined;
@@ -1089,6 +1311,10 @@ export type NativeStackHeaderItemMenu = SharedHeaderItem & {
      * Read more: https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/singleselection
      */
     multiselectable?: boolean | undefined;
+    /**
+     * Function called when the selected items change.
+     */
+    onSelectionChange?: ((selectedItemIds: string[]) => void) | undefined;
     /**
      * How the submenu items are displayed.
      * - `default`: menu items are displayed normally.

@@ -21,7 +21,9 @@ export { useAnimatedHeaderHeight } from './utils/useAnimatedHeaderHeight';
  * Types
  */
 export type {
+  NativeStackHeaderBackIcon,
   NativeStackHeaderBackProps,
+  NativeStackHeaderIconAndroid,
   NativeStackHeaderItem,
   NativeStackHeaderItemButton,
   NativeStackHeaderItemCustom,
@@ -33,6 +35,13 @@ export type {
   NativeStackHeaderLeftProps,
   NativeStackHeaderProps,
   NativeStackHeaderRightProps,
+  NativeStackHeaderToolbarMenu,
+  NativeStackHeaderToolbarMenuElement,
+  NativeStackHeaderToolbarMenuElementOptions,
+  NativeStackHeaderToolbarMenuGroup,
+  NativeStackHeaderToolbarMenuItem,
+  NativeStackHeaderToolbarMenuRef,
+  NativeStackHeaderToolbarSubmenu,
   NativeStackNavigationEventMap,
   NativeStackNavigationOptions,
   NativeStackNavigationProp,
